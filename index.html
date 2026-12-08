@@ -13,12 +13,22 @@
     <meta name="apple-mobile-web-app-title" content="Daily Diary" />
     <link rel="manifest" href="./manifest.json" />
     <title>રોજિંદી ડાયરી અને સ્માર્ટ આસિસ્ટન્ટ (Daily Diary & Smart Assistant)</title>
+    <script>
+      // Restore BrowserRouter path after GitHub Pages 404.html redirect
+      (function () {
+        var redirect = sessionStorage.redirect;
+        delete sessionStorage.redirect;
+        if (redirect && redirect !== location.href) {
+          history.replaceState(null, '', redirect);
+        }
+      })();
+    </script>
     <!-- Google Fonts for Gujarati, Hindi, English & Multi-language Diary typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Hind+Vadodara:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Kalam:wght@300;400;700&family=Noto+Serif+Gujarati:wght@400;600;700&family=Rozha+One&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="./assets/index-wIifaaaq.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CTeWHfEW.css">
+    <script type="module" crossorigin src="./assets/index-DduXH5AQ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CpZRppxJ.css">
   </head>
   <body class="bg-slate-100 dark:bg-slate-900 text-slate-800 antialiased selection:bg-amber-500 selection:text-white">
     <div id="root"></div>
