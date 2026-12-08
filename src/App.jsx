@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import BottomNav from './components/BottomNav';
 import CalculatorModal from './components/CalculatorModal';
@@ -13,11 +14,15 @@ import UpiPaymentModal from './components/UpiPaymentModal';
 import MobilePermissionsModal from './components/MobilePermissionsModal';
 import PhotoGalleryModal from './components/PhotoGalleryModal';
 import PdfScannerModal from './components/PdfScannerModal';
-import AuthModal from './components/AuthModal';
 import DemoModeBanner from './components/DemoModeBanner';
 import DemoModeModal from './components/DemoModeModal';
 import NoInternetGatekeeper from './components/NoInternetGatekeeper';
 import confetti from 'canvas-confetti';
+
+// Auth & Routing
+import { AuthProvider, useAuth } from './context/AuthContext';
+import LoginPage from './pages/LoginPage';
+import { ProtectedRoute, PublicOnlyRoute } from './components/ProtectedRoute';
 
 // Tabs
 import HomeTab from './components/tabs/HomeTab';
@@ -40,7 +45,10 @@ import { getPaymentModes, getExpenseCategories, getIncomeCategories } from './se
 // Clean default mock dummy data once for fresh/updated v17 install
 storageService.cleanDefaultDummyDataOnce();
 
-export default function App() {
+function DashboardApp() {
+  const { currentUser, logoutUser } = useAuth();
+  const navigate = useNavigate();
+
   // State from LocalStorage
   const [user, setUser] = useState(() => storageService.getUserProfile());
   const [notes, setNotes] = useState(() => storageService.getNotes());
@@ -71,7 +79,6 @@ export default function App() {
   const [isEmergencyOpen, setIsEmergencyOpen] = useState(false);
   const [isPhotoGalleryOpen, setIsPhotoGalleryOpen] = useState(false);
   const [isPdfScannerOpen, setIsPdfScannerOpen] = useState(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState(() => backupSyncService.getLastSyncTime());
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const [activeAlarm, setActiveAlarm] = useState(null);
@@ -440,8 +447,8 @@ export default function App() {
     };
   }, [handleStepIncrement, handleSetExactSteps]);
 
-  // Reload all data (e.g. after backup restore or account switch)
-  const handleReloadAllData = () => {
+  // Reload all data (e.g. after backup restore or Google account sign-in/switch)
+  const handleReloadAllData = useCallback(() => {
     setUser(storageService.getUserProfile());
     setNotes(storageService.getNotes());
     setReminders(storageService.getReminders());
@@ -455,42 +462,25 @@ export default function App() {
     setWater(storageService.getWater());
     setShoppingList(storageService.getShopping());
     setLastSyncTime(backupSyncService.getLastSyncTime());
-  };
+  }, []);
 
-  // Login & Restore Old Data Handler
-  const handleLoginSuccess = (restoredPayload) => {
-    if (restoredPayload) {
-      if (restoredPayload.user) setUser(restoredPayload.user);
-      if (restoredPayload.notes) setNotes(restoredPayload.notes);
-      if (restoredPayload.reminders) setReminders(restoredPayload.reminders);
-      if (restoredPayload.events) setEvents(restoredPayload.events);
-      if (restoredPayload.medicines) setMedicines(restoredPayload.medicines);
-      if (restoredPayload.medicineLogs) setMedicineLogs(restoredPayload.medicineLogs);
-      if (restoredPayload.fitness) setFitness(restoredPayload.fitness);
-      if (restoredPayload.finance) setFinance(restoredPayload.finance);
-      if (restoredPayload.accounts) setAccounts(restoredPayload.accounts);
-      if (restoredPayload.khata) setKhata(restoredPayload.khata);
-      if (restoredPayload.water) setWater(restoredPayload.water);
-      if (restoredPayload.shopping) setShoppingList(restoredPayload.shopping);
-      setLastSyncTime(backupSyncService.getLastSyncTime());
-    } else {
-      handleReloadAllData();
-    }
-    confetti({
-      particleCount: 65,
-      spread: 70,
-      origin: { y: 0.6 },
-    });
-  };
+  // Re-sync local state whenever Firebase Google Auth finishes syncing or switching users
+  useEffect(() => {
+    const onAuthSynced = () => handleReloadAllData();
+    window.addEventListener('daily_diary_auth_synced', onAuthSynced);
+    return () => {
+      window.removeEventListener('daily_diary_auth_synced', onAuthSynced);
+    };
+  }, [handleReloadAllData]);
 
-  // Safe Logout Handler (Preserves active data to email backup first, then clears session)
+  // Safe Logout Handler (Preserves active data to backup first, signs out of Firebase, redirects to /login)
   const handleLogout = async () => {
     const conf = window.confirm(
       lang === 'gu'
-        ? 'શું તમે લૉગઆઉટ કરવા માંગો છો? તમારો તમામ ડેટા તમારા ઈમેલ બેકઅપમાં સુરક્ષિત સાચવવામાં આવશે.'
+        ? 'શું તમે લૉગઆઉટ કરવા માંગો છો? તમારો તમામ ડેટા સુરક્ષિત સાચવીને લૉગઆઉટ કરવામાં આવશે.'
         : lang === 'hi'
-        ? 'क्या आप लॉगआउट करना चाहते हैं? आपका सारा डेटा आपके ईमेल बैकअप में सुरक्षित रहेगा।'
-        : 'Do you want to log out? All your data will be safely backed up to your email.'
+        ? 'क्या आप लॉगआउट करना चाहते हैं? आपका सारा डेटा सुरक्षित सहेजकर लॉगआउट किया जाएगा।'
+        : 'Do you want to log out? All your data will be safely saved before signing out.'
     );
     if (!conf) return;
 
@@ -508,9 +498,9 @@ export default function App() {
       shopping: shoppingList,
       fitness,
     };
-    await backupSyncService.logoutUser(currentPayload);
+    await logoutUser(currentPayload);
     handleReloadAllData();
-    setIsAuthModalOpen(true);
+    navigate('/login', { replace: true });
   };
 
   // Toggle medicine taken status for today
@@ -1113,6 +1103,7 @@ export default function App() {
       {/* Top Navbar */}
       <Navbar
         user={user}
+        authUser={currentUser}
         lang={lang}
         theme={theme}
         onToggleTheme={handleToggleTheme}
@@ -1122,7 +1113,9 @@ export default function App() {
         onOpenEmergency={() => setIsEmergencyOpen(true)}
         onOpenPhotoGallery={() => setIsPhotoGalleryOpen(true)}
         onOpenPdfScanner={() => setIsPdfScannerOpen(true)}
-        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onGoProfile={() => setActiveTab('profile')}
+        onGoDashboard={() => setActiveTab('home')}
+        onLogout={handleLogout}
         onOpenAssistant={(autoStart = false) => {
           setAssistantAutoStart(Boolean(autoStart));
           setIsAssistantOpen(true);
@@ -1290,18 +1283,16 @@ export default function App() {
         {activeTab === 'profile' && (
           <ProfileTab
             user={user}
+            authUser={currentUser}
             onUpdateUser={handleUpdateUser}
             onReloadAllData={handleReloadAllData}
             onOpenMobilePermissions={() => setIsMobilePermissionsOpen(true)}
             onOpenPhotoGallery={() => setIsPhotoGalleryOpen(true)}
-            onOpenAuthModal={() => setIsAuthModalOpen(true)}
             onLogout={handleLogout}
             onSyncNow={() => setLastSyncTime(backupSyncService.getLastSyncTime())}
             lastSyncTime={lastSyncTime}
             lang={lang}
-            isDemoMode={isDemoMode}
             onClearDemo={() => handleClearDemoData()}
-            onRestoreDemo={handleRestoreDemoData}
           />
         )}
       </main>
@@ -1426,16 +1417,41 @@ export default function App() {
         onClose={() => setIsPdfScannerOpen(false)}
         lang={lang}
       />
-
-      {/* Email Auto-Backup & Account Authentication Modal */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        currentUser={user}
-        onLoginSuccess={handleLoginSuccess}
-        lang={lang}
-      />
     </div>
+  );
+}
+
+const routerBasename =
+  typeof window !== 'undefined' && window.location.pathname.startsWith('/daily-note-app')
+    ? '/daily-note-app'
+    : '/';
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter basename={routerBasename}>
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              <PublicOnlyRoute>
+                <LoginPage />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardApp />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 

@@ -13,6 +13,16 @@
     <meta name="apple-mobile-web-app-title" content="Daily Diary" />
     <link rel="manifest" href="./manifest.json" />
     <title>રોજિંદી ડાયરી અને સ્માર્ટ આસિસ્ટન્ટ (Daily Diary & Smart Assistant)</title>
+    <script>
+      // Restore BrowserRouter path after GitHub Pages 404.html redirect
+      (function () {
+        var redirect = sessionStorage.redirect;
+        delete sessionStorage.redirect;
+        if (redirect && redirect !== location.href) {
+          history.replaceState(null, '', redirect);
+        }
+      })();
+    </script>
     <!-- Google Fonts for Gujarati, Hindi, English & Multi-language Diary typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

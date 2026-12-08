@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <title>રોજિંદી ડાયરી (Daily Diary) - Redirecting...</title>
     <script>
-      // Single Page App redirect for GitHub Pages
+      // Single Page App redirect for GitHub Pages (preserves BrowserRouter routes like /login, /dashboard)
       sessionStorage.redirect = location.href;
       window.location.replace(
         location.pathname.startsWith('/daily-note-app')
           ? '/daily-note-app/'
-          : '/daily-note-app/'
+          : '/'
       );
     </script>
   </head>

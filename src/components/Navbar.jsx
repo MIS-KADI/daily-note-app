@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Bell,
   Calculator,
@@ -11,12 +11,17 @@ import {
   Globe,
   Image as ImageIcon,
   FileText,
+  ChevronDown,
+  UserCheck,
+  LayoutDashboard,
+  LogOut,
 } from 'lucide-react';
 import { notificationService } from '../services/notificationService';
 import { t } from '../services/i18n';
 
 export default function Navbar({
   user,
+  authUser,
   lang = 'gu',
   theme = 'light',
   onToggleTheme,
@@ -26,12 +31,44 @@ export default function Navbar({
   onOpenEmergency,
   onOpenPhotoGallery,
   onOpenPdfScanner,
-  onOpenAuth,
+  onGoProfile,
+  onGoDashboard,
+  onLogout,
   onTestAlarm,
   onLockApp,
   activeAlarmCount = 0,
-  isOffline = false,
 }) {
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [imgError, setImgError] = useState(false);
+  const dropdownRef = useRef(null);
+
+  const displayName =
+    authUser?.displayName ||
+    user?.displayName ||
+    user?.name ||
+    (authUser?.email ? authUser.email.split('@')[0] : user?.email ? user.email.split('@')[0] : '') ||
+    (lang === 'gu' ? 'યુઝર' : lang === 'hi' ? 'यूज़र' : 'User');
+  const displayEmail = authUser?.email || user?.email || '';
+  const photoURL = !imgError ? (authUser?.photoURL || user?.photoURL || '') : '';
+
+  useEffect(() => {
+    setImgError(false);
+  }, [authUser?.photoURL, user?.photoURL]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, []);
+
   const handleRequestNotification = async () => {
     const granted = await notificationService.requestPermission();
     if (granted) {
@@ -50,29 +87,144 @@ export default function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 py-2 shadow-xs w-full max-w-full overflow-hidden">
-      <div className="flex items-center justify-between w-full">
-        {/* Brand Logo Icon, Account Chip & Live Online Status */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-blue-500/25 text-sm select-none">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 py-2 shadow-xs w-full max-w-full overflow-visible">
+      <div className="flex items-center justify-between w-full gap-1.5">
+        {/* Brand Logo & Authenticated Google User Profile Dropdown */}
+        <div className="flex items-center gap-1.5 shrink-0 relative" ref={dropdownRef}>
+          <button
+            type="button"
+            onClick={onGoDashboard}
+            className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-blue-500/25 text-sm select-none cursor-pointer"
+            title="Daily Diary & Smart Assistant"
+          >
             📔
-          </div>
+          </button>
 
-          {/* Quick Account Pill */}
-          {onOpenAuth && (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 hover:bg-blue-100 transition active:scale-95"
-              title={user?.email || (lang === 'gu' ? 'એકાઉન્ટ લૉગિન / સિંક' : 'Account Login / Sync')}
+          <button
+            type="button"
+            onClick={() => setIsDropdownOpen((prev) => !prev)}
+            className="flex items-center gap-1.5 text-[11px] font-bold pl-1 pr-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition active:scale-95 cursor-pointer"
+            title={displayEmail || displayName}
+            aria-expanded={isDropdownOpen}
+            aria-haspopup="menu"
+          >
+            {photoURL ? (
+              <img
+                src={photoURL}
+                alt={displayName}
+                onError={() => setImgError(true)}
+                referrerPolicy="no-referrer"
+                className="w-5 h-5 rounded-full object-cover border border-white shadow-2xs shrink-0"
+              />
+            ) : (
+              <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-black shrink-0">
+                {displayName.charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="hidden xs:inline max-w-[85px] sm:max-w-[130px] truncate text-[11px]">
+              {displayName}
+            </span>
+            <ChevronDown
+              size={13}
+              className={`text-blue-600 dark:text-blue-300 transition-transform ${
+                isDropdownOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {/* Header Profile Dropdown Menu */}
+          {isDropdownOpen && (
+            <div
+              role="menu"
+              className="absolute left-0 top-11 w-60 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
             >
-              <span className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-black">
-                {user?.name ? user.name.charAt(0).toUpperCase() : (user?.email ? user.email.charAt(0).toUpperCase() : '👤')}
-              </span>
-              <span className="hidden xs:inline max-w-[85px] sm:max-w-[120px] truncate text-[10px]">
-                {user?.name || (user?.email ? user.email.split('@')[0] : (lang === 'gu' ? 'લૉગિન' : lang === 'hi' ? 'लॉगिन' : 'Login'))}
-              </span>
-            </button>
+              <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
+                {photoURL ? (
+                  <img
+                    src={photoURL}
+                    alt={displayName}
+                    onError={() => setImgError(true)}
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-sm font-black shrink-0">
+                    {displayName.charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-slate-800 dark:text-white truncate">
+                    {displayName}
+                  </p>
+                  {displayEmail && (
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                      {displayEmail}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-1.5 space-y-0.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    if (onGoProfile) onGoProfile();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-700 dark:hover:text-blue-300 transition text-left cursor-pointer"
+                >
+                  <UserCheck size={15} className="text-blue-600 shrink-0" />
+                  <span>
+                    {lang === 'gu'
+                      ? 'My Profile (મારી પ્રોફાઇલ)'
+                      : lang === 'hi'
+                      ? 'My Profile (मेरी प्रोफ़ाइल)'
+                      : 'My Profile'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    if (onGoDashboard) onGoDashboard();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:text-indigo-700 dark:hover:text-indigo-300 transition text-left cursor-pointer"
+                >
+                  <LayoutDashboard size={15} className="text-indigo-600 shrink-0" />
+                  <span>
+                    {lang === 'gu'
+                      ? 'Dashboard (ડેશબોર્ડ)'
+                      : lang === 'hi'
+                      ? 'Dashboard (डैशबोर्ड)'
+                      : 'Dashboard'}
+                  </span>
+                </button>
+
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    if (onLogout) onLogout();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition text-left cursor-pointer"
+                >
+                  <LogOut size={15} className="shrink-0" />
+                  <span>
+                    {lang === 'gu'
+                      ? 'Logout (લૉગઆઉટ)'
+                      : lang === 'hi'
+                      ? 'Logout (लॉगआउट)'
+                      : 'Logout'}
+                  </span>
+                </button>
+              </div>
+            </div>
           )}
         </div>
 

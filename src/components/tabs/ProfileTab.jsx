@@ -17,6 +17,9 @@ import {
   RefreshCw,
   History,
   Database,
+  LogOut,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { storageService } from '../../services/storageService';
 import { biometricService } from '../../services/biometricService';
@@ -25,18 +28,16 @@ import { t } from '../../services/i18n';
 
 export default function ProfileTab({
   user,
+  authUser,
   onUpdateUser,
   onReloadAllData,
   onOpenMobilePermissions,
   onOpenPhotoGallery,
-  onOpenAuthModal,
   onLogout,
   onSyncNow,
   lastSyncTime: propLastSyncTime,
   lang = 'gu',
-  isDemoMode,
   onClearDemo,
-  onRestoreDemo,
 }) {
   const [name, setName] = useState(user?.name || '');
   const [mobile, setMobile] = useState(user?.mobile || '');
@@ -59,7 +60,21 @@ export default function ProfileTab({
   const [showHistory, setShowHistory] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState(() => propLastSyncTime || backupSyncService.getLastSyncTime());
   const [backupHistory, setBackupHistory] = useState(() => backupSyncService.getBackupHistory(user?.email || ''));
+  const [uidCopied, setUidCopied] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
   const testHoldRef = useRef(null);
+
+  const googlePhoto = !avatarError ? (authUser?.photoURL || user?.photoURL || '') : '';
+  const googleName = authUser?.displayName || user?.displayName || name || (lang === 'gu' ? 'Google યુઝર' : lang === 'hi' ? 'Google यूज़र' : 'Google User');
+  const googleEmail = authUser?.email || email || user?.email || '';
+  const googleUid = authUser?.uid || user?.uid || '';
+
+  const handleCopyUid = () => {
+    if (!googleUid) return;
+    navigator.clipboard?.writeText(googleUid);
+    setUidCopied(true);
+    setTimeout(() => setUidCopied(false), 2000);
+  };
 
   // Keep local fields in sync if user changes externally (e.g. login/restore)
   useEffect(() => {
@@ -332,11 +347,74 @@ export default function ProfileTab({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
             <UserCheck className="text-blue-600" size={22} />
             {t('profile_title', lang)}
           </h2>
         </div>
+      </div>
+
+      {/* Authenticated Google Account Summary Card */}
+      <div className="bg-gradient-to-br from-blue-600 via-indigo-700 to-slate-900 rounded-3xl p-5 text-white shadow-lg border border-blue-500/30 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            {googlePhoto ? (
+              <img
+                src={googlePhoto}
+                alt={googleName}
+                onError={() => setAvatarError(true)}
+                referrerPolicy="no-referrer"
+                className="w-14 h-14 rounded-2xl object-cover border-2 border-white/40 shadow-md shrink-0"
+              />
+            ) : (
+              <div className="w-14 h-14 rounded-2xl bg-white/20 border-2 border-white/30 flex items-center justify-center text-xl font-black text-white shrink-0">
+                {googleName.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0 space-y-0.5">
+              <h3 className="text-base font-extrabold truncate">{googleName}</h3>
+              {googleEmail && (
+                <p className="text-xs text-blue-100 truncate">{googleEmail}</p>
+              )}
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 text-[10px] font-bold border border-emerald-400/30">
+                <ShieldCheck size={11} />
+                <span>Google Account Verified</span>
+              </span>
+            </div>
+          </div>
+
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-md active:scale-95 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <LogOut size={14} />
+              <span>{lang === 'gu' ? 'લૉગઆઉટ' : lang === 'hi' ? 'लॉगआउट' : 'Logout'}</span>
+            </button>
+          )}
+        </div>
+
+        {googleUid && (
+          <div className="bg-black/25 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border border-white/10">
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200 block">
+                Firebase UID
+              </span>
+              <span className="text-[11px] font-mono text-white/95 truncate block">
+                {googleUid}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyUid}
+              className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white transition shrink-0 cursor-pointer"
+              title="Copy Firebase UID"
+            >
+              {uidCopied ? <Check size={14} className="text-emerald-300" /> : <Copy size={14} />}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Profile Details Card */}
